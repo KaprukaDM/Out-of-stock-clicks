@@ -45,6 +45,29 @@ const el = (id) => document.getElementById(id);
 const cfg = () => VIEWS[state.view];
 const vs = () => state[state.view];
 
+async function fetchJSON(url) {
+  const delays = [500, 1500];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        const error = new Error(`Server returned ${response.status}. Please try again.`);
+        error.retryable = response.status >= 500;
+        throw error;
+      }
+      if (!(response.headers.get('content-type') || '').includes('application/json')) {
+        const error = new Error('Server returned an unexpected response. Please try again.');
+        error.retryable = true;
+        throw error;
+      }
+      return await response.json();
+    } catch (error) {
+      if (attempt >= delays.length || error.retryable === false) throw error;
+      await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
 function defaultDates() {
   const end = new Date(); end.setDate(end.getDate() - 1);
   const start = new Date(end); start.setDate(start.getDate() - 29);
@@ -55,9 +78,9 @@ function defaultDates() {
 
 async function loadFilters() {
   const [cats, partners, partnerNames] = await Promise.all([
-    fetch('api/categories').then(r => r.json()),
-    fetch('api/partners').then(r => r.json()),
-    fetch('api/partner-names').then(r => r.json()).catch(() => ({})),
+    fetchJSON('api/categories'),
+    fetchJSON('api/partners'),
+    fetchJSON('api/partner-names').catch(() => ({})),
   ]);
   // Rebuilt, not appended to: loadFilters() also runs after a GA4 refresh,
   // and appending there duplicated every category/partner in the dropdowns.
@@ -81,7 +104,7 @@ function fillSelect(sel, values, allLabel, labelOf = (v) => v) {
 }
 
 async function loadStatus() {
-  const s = await fetch('api/status').then(r => r.json());
+  const s = await fetchJSON('api/status');
   const text = el('statusText');
   if (!s || !s.products) {
     text.textContent = 'No data yet — click "Refresh Data" (top right) to pull the latest out-of-stock events.';
@@ -193,7 +216,7 @@ async function loadProducts(resetPage = true) {
   renderCachePill(null, true);
   let data;
   try {
-    data = await fetch(`${cfg().endpoint}?${buildQuery()}`).then(r => r.json());
+    data = await fetchJSON(`${cfg().endpoint}?${buildQuery()}`);
   } catch (e) {
     if (seq !== loadSeq) return;
     renderCachePill(null, false);
@@ -209,7 +232,10 @@ async function loadProducts(resetPage = true) {
   renderTable();
   renderPagination();
   renderTabCounts();
-  loadOtherTabCount();
+  // The recovered badge scans all historical outages. Load it when that tab
+  // is opened; the initial page only needs the selected 30-day active data.
+  if (view === 'recovered') loadOtherTabCount();
+  else el(VIEWS.recovered.count).textContent = '—';
 }
 
 function renderTabCounts() {
@@ -239,7 +265,7 @@ async function loadOtherTabCount() {
     if (el('oosStartDate').value) params.set('oos_start', el('oosStartDate').value);
     if (el('oosEndDate').value) params.set('oos_end', el('oosEndDate').value);
     params.set('need', other);  // skip the half this page already knows exactly
-    const counts = await fetch(`api/tab-counts?${params.toString()}`).then(r => r.json());
+    const counts = await fetchJSON(`api/tab-counts?${params.toString()}`);
     if (seq !== countSeq) return;  // superseded by a newer filter change
     state[other].total = counts[other] || 0;
     el(VIEWS[other].count).textContent = state[other].total.toLocaleString();
@@ -655,9 +681,8 @@ el('refreshBtn').addEventListener('click', async () => {
     const started = await res.json();
     if (!started.ok) throw new Error(started.note || 'Could not start refresh');
     await pollRefreshStatus(btn);
-    await loadStatus();
-    await loadFilters();
     await loadProducts();
+    await Promise.allSettled([loadFilters(), loadStatus()]);
   } catch (e) {
     alert('Refresh failed: ' + e.message);
   } finally {
@@ -676,7 +701,6 @@ el('exportBtn').addEventListener('click', () => {
 (async function init() {
   defaultDates();
   renderSortIndicators();
-  await loadFilters();
-  await loadStatus();
   await loadProducts();
+  await Promise.allSettled([loadFilters(), loadStatus()]);
 })();

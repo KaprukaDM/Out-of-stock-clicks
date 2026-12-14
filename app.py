@@ -851,6 +851,17 @@ def matching_codes(q: str) -> set[str]:
     return {c for c, n in index if ql in c.lower() or ql in n}
 
 
+def use_date_index(start: str | None, end: str | None) -> bool:
+    """Seek into the date index for the usual short report window."""
+    if not start or not end:
+        return False
+    from datetime import date
+    try:
+        return 0 <= (date.fromisoformat(end) - date.fromisoformat(start)).days < 60
+    except ValueError:
+        return False
+
+
 def _active_rollup(
     start: str | None, end: str | None, category: str | None, partner: str | None,
     source: str | None, q: str | None,
@@ -876,14 +887,19 @@ def _active_rollup(
         return items, meta, False
 
     con = db()
-    query = """SELECT product_code, MAX(product_name) product_name,
+    # The usual 30-day view should seek straight to those dates. The
+    # product-ordered covering index scans the entire synced history first;
+    # on the live database that took 18s versus 4s with the date index.
+    # Keep the covering index for an unbounded or long historical view.
+    index = "idx_oos_date" if use_date_index(start, end) else "idx_oos_rollup"
+    query = f"""SELECT product_code, MAX(product_name) product_name,
                       MAX(partner_code) partner_code, MAX(category) category,
                       MAX(source_type) source_type,
                       SUM(oos_views) oos_views,
                       SUM(CASE WHEN oos_views > 0 THEN 1 ELSE 0 END) days_oos,
                       MIN(CASE WHEN oos_views > 0 THEN date END) first_oos_date,
                       MAX(CASE WHEN oos_views > 0 THEN date END) last_oos_date
-               FROM oos_daily INDEXED BY idx_oos_rollup WHERE 1=1"""
+               FROM oos_daily INDEXED BY {index} WHERE 1=1"""
     params: list = []
     if start:
         query += " AND date >= ?"
@@ -1256,7 +1272,8 @@ def api_tab_counts(
             set_key = ("count_active_set", _data_version, start, end, category, partner, source)
             in_range = cache_get(set_key)
             cached = False
-            sql = "SELECT DISTINCT product_code FROM oos_daily INDEXED BY idx_oos_rollup WHERE oos_views > 0"
+            index = "idx_oos_date" if use_date_index(start, end) else "idx_oos_rollup"
+            sql = f"SELECT DISTINCT product_code FROM oos_daily INDEXED BY {index} WHERE oos_views > 0"
             params: list = []
             if start:
                 sql += " AND date >= ?"
