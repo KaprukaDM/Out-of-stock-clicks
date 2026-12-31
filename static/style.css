@@ -310,6 +310,17 @@ tbody tr:last-child td { border-bottom: none; }
 #partnersTable th:nth-child(2), #partnersTable td:nth-child(2) { width: 340px; white-space: normal; }
 #partnersTable th:nth-child(3), #partnersTable td:nth-child(3) { width: 230px; }
 
+/* #bestTable: #, Product Code, Product Name, Partner, Units, Days, Views */
+#bestTable th:nth-child(1), #bestTable td:nth-child(1) { width: 55px; }
+#bestTable th:nth-child(2), #bestTable td:nth-child(2) { width: 200px; }
+#bestTable th:nth-child(3), #bestTable td:nth-child(3) { width: 240px; white-space: normal; }
+#bestTable th:nth-child(4), #bestTable td:nth-child(4) { width: 150px; }
+#bestTable th:nth-child(5), #bestTable td:nth-child(5) { width: 170px; }
+#bestTable th:nth-child(6), #bestTable td:nth-child(6) { width: 90px; }
+#bestTable th:nth-child(7), #bestTable td:nth-child(7) { width: 100px; }
+#bestTable tr.group-row td { width: auto; background: var(--grey-bg); font-weight: 700; cursor: default; }
+#bestTable tr.group-row td::first-letter { text-transform: uppercase; }
+
 /* Days-OOS emphasis on the back-in-stock tab: it's the headline number there. */
 .days-oos-strong { font-weight: 700; color: var(--accent); }
 .recovered-badge {

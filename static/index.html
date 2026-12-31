@@ -123,6 +123,9 @@
       <button class="tab" id="tabPartners" data-view="partners" role="tab" aria-selected="false">
         🏪 Partners <span class="tab-count" id="tabPartnersCount"></span>
       </button>
+      <button class="tab" id="tabBest" data-view="bestsellers" role="tab" aria-selected="false">
+        🏆 Best sellers OOS <span class="tab-count" id="tabBestCount"></span>
+      </button>
       <button class="tab" id="tabRevenue" data-view="revenue" role="tab" aria-selected="false">
         💸 Revenue loss
       </button>
@@ -187,6 +190,25 @@
         </thead>
         <tbody id="partnersBody">
           <tr><td colspan="6" class="empty-state">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap" id="bestTableWrap" hidden>
+      <table id="bestTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product Code</th>
+            <th>Product Name</th>
+            <th>Partner</th>
+            <th title="Ninja sales over the last 90 synced days">Units sold (90 days)</th>
+            <th title="Days that fired at least one out_of_stock_view event, inside the selected date range">Days OOS</th>
+            <th>OOS Views</th>
+          </tr>
+        </thead>
+        <tbody id="bestBody">
+          <tr><td colspan="7" class="empty-state">Loading…</td></tr>
         </tbody>
       </table>
     </div>
@@ -354,7 +376,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script src="static/revenue.js?v=6"></script>
   <script src="static/keyprod.js?v=1"></script>
 </body>

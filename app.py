@@ -1269,6 +1269,68 @@ def api_partner_ranking(
     }
 
 
+# Best sellers tab: the top-selling products in each category that are out of
+# stock right now. "Best selling" = units in the synced Ninja daily sales over
+# the last BESTSELLER_DAYS - long, so a product that has been out for weeks
+# doesn't drop off the list because it could not sell.
+BESTSELLER_DAYS = 90
+
+
+def fetch_oos_bestsellers(start, end, category, partner, source, q, key_only=False):
+    """Still-out-of-stock products ranked by units sold, top N per category.
+    Categories are ordered by the units their listed products sold."""
+    from datetime import date, timedelta
+    items, recency = fetch_filtered_products(start, end, category, partner, source, q, "oos_views", "desc")
+    if key_only:
+        keys = key_code_set()
+        items = [i for i in items if i["product_code"] in keys]
+    con = db()
+    last = con.execute("SELECT MAX(date) d FROM daily_sales").fetchone()["d"]
+    units = {}
+    if last:
+        since = (date.fromisoformat(last) - timedelta(days=BESTSELLER_DAYS - 1)).isoformat()
+        units = {r["product_code"]: r["q"] for r in con.execute(
+            "SELECT product_code, SUM(qty) q FROM daily_sales WHERE date >= ? GROUP BY product_code",
+            (since,))}
+    con.close()
+    excluded = load_excluded_products()
+    by_cat: dict[str, list] = {}
+    for i in items:
+        sold = units.get(i["product_code"]) or 0
+        if sold > 0 and i["product_code"] not in excluded:
+            by_cat.setdefault(i["category"] or "other", []).append({**i, "units_sold": round(sold)})
+    per_category = 50 if category else 10
+    groups = []
+    for name, rows in by_cat.items():
+        rows.sort(key=lambda r: (-r["units_sold"], -r["oos_views"]))
+        top = rows[:per_category]
+        for rank, r in enumerate(top, 1):
+            r.update(rank=rank, group=name, group_oos_sellers=len(rows))
+        groups.append(top)
+    groups.sort(key=lambda g: -sum(r["units_sold"] for r in g))
+    return [r for g in groups for r in g], recency, last
+
+
+@app.get("/api/oos-bestsellers")
+def api_oos_bestsellers(
+    start: str | None = None,
+    end: str | None = None,
+    category: str | None = None,
+    partner: str | None = None,
+    source: str | None = None,
+    q: str | None = None,
+    limit: int = Query(200, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    key_only: bool = False,
+):
+    rows, recency, last = fetch_oos_bestsellers(start, end, category, partner, source, q, key_only)
+    page = rows[offset:offset + limit]
+    return {
+        "count": len(rows), "returned": len(page), "offset": offset, "limit": limit,
+        "items": page, "sales_through": last, "recency": recency,
+    }
+
+
 @app.get("/api/tab-counts")
 def api_tab_counts(
     start: str | None = None,
@@ -1439,7 +1501,7 @@ def api_export(
     oos_end: str | None = None,
     sort: str = Query("oos_views"),
     dir: str = Query("desc", pattern="^(asc|desc)$"),
-    view: str = Query("active", pattern="^(active|back_in_stock|partners)$"),
+    view: str = Query("active", pattern="^(active|back_in_stock|partners|bestsellers)$"),
     key_only: bool = False,
 ):
     """CSV of whichever tab the user is on: the active report (default) or the
@@ -1451,7 +1513,20 @@ def api_export(
     writer = csv.writer(buf)
     source_labels = {"partner_central": "Partner Central", "ecommerce": "Ecommerce"}
 
-    if view == "partners":
+    if view == "bestsellers":
+        rows, _, last = fetch_oos_bestsellers(start, end, category, partner, source, q, key_only)
+        writer.writerow([
+            "Category", "Rank In Category", "Product Code", "Product Name", "Partner Code",
+            "Partner Name", f"Units Sold ({BESTSELLER_DAYS} days to {last})", "Days OOS", "OOS Views",
+        ])
+        for r in rows:
+            writer.writerow([
+                r["group"], r["rank"], r["product_code"], r["product_name"] or "",
+                r["partner_code"] or "", r.get("partner_name") or "",
+                r["units_sold"], r["days_oos"], r["oos_views"],
+            ])
+        filename = f"kapruka-oos-bestsellers-{time.strftime('%Y%m%d')}.csv"
+    elif view == "partners":
         if sort not in PARTNER_SORT_KEYS:
             sort = "products"
         # No partner filter: the tab ranks all of them.

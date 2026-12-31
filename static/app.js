@@ -46,6 +46,18 @@ const VIEWS = {
     usesDateRange: true,
     hidesPartnerFilter: true,
   },
+  // Out-of-stock best sellers, grouped by category (order fixed by the server).
+  bestsellers: {
+    endpoint: 'api/oos-bestsellers',
+    exportView: 'bestsellers',
+    tableWrap: 'bestTableWrap',
+    body: 'bestBody',
+    table: 'bestTable',
+    tab: 'tabBest',
+    count: 'tabBestCount',
+    cols: 7,
+    usesDateRange: true,
+  },
 };
 
 const state = {
@@ -53,6 +65,7 @@ const state = {
   active: { items: [], offset: 0, total: 0, sort: 'oos_views', dir: 'desc', meta: null },
   recovered: { items: [], offset: 0, total: 0, sort: 'days_oos', dir: 'desc', meta: null },
   partners: { items: [], offset: 0, total: 0, sort: 'products', dir: 'desc', meta: null },
+  bestsellers: { items: [], offset: 0, total: 0, sort: 'units_sold', dir: 'desc', meta: null },
 };
 
 const el = (id) => document.getElementById(id);
@@ -330,7 +343,7 @@ function renderTable() {
     body.innerHTML = `<tr><td colspan="${cfg().cols}" class="empty-state">${escapeHtml(emptyMessage())}</td></tr>`;
     return;
   }
-  const rowOf = { active: activeRow, recovered: recoveredRow, partners: partnerRow }[state.view];
+  const rowOf = { active: activeRow, recovered: recoveredRow, partners: partnerRow, bestsellers: bestRow }[state.view];
   body.innerHTML = items.map(rowOf).join('');
 
   body.querySelectorAll('tr[data-code]').forEach(row => {
@@ -344,6 +357,24 @@ function renderTable() {
       switchView('active');
     });
   });
+}
+
+// A heading row is added wherever the category changes.
+function bestRow(item, index, items) {
+  const heading = index === 0 || items[index - 1].group !== item.group
+    ? `<tr class="group-row"><td colspan="7">${escapeHtml(item.group)} <span class="muted-note">${item.group_oos_sellers.toLocaleString()} selling product${item.group_oos_sellers === 1 ? '' : 's'} out of stock</span></td></tr>`
+    : '';
+  return `${heading}
+    <tr data-code="${escapeAttr(item.product_code)}">
+      <td class="num">${item.rank}</td>
+      <td class="pc-code">${escapeHtml(item.product_code)}</td>
+      <td>${escapeHtml(item.product_name || '—')}</td>
+      <td>${item.partner_code ? `<span class="partner-badge" title="${escapeAttr(item.partner_code)}">${escapeHtml(item.partner_name || item.partner_code)}</span>` : '—'}</td>
+      <td class="num days-oos-strong">${item.units_sold.toLocaleString()}</td>
+      <td class="num">${item.days_oos}</td>
+      <td class="num">${item.oos_views.toLocaleString()}</td>
+    </tr>
+  `;
 }
 
 function partnerRow(item) {
