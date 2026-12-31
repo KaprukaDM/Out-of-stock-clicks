@@ -306,9 +306,15 @@ tbody tr:last-child td { border-bottom: none; }
 #recoveredTable th:nth-child(9), #recoveredTable td:nth-child(9) { width: 115px; }
 
 /* #partnersTable: #, Partner, OOS products, Share, Avg days, OOS Views */
-#partnersTable th:nth-child(1), #partnersTable td:nth-child(1) { width: 70px; }
-#partnersTable th:nth-child(2), #partnersTable td:nth-child(2) { width: 340px; white-space: normal; }
-#partnersTable th:nth-child(3), #partnersTable td:nth-child(3) { width: 230px; }
+#partnersTable { min-width: 1100px; }
+#partnersTable th:nth-child(1), #partnersTable td:nth-child(1) { width: 55px; }
+#partnersTable th:nth-child(2), #partnersTable td:nth-child(2) { width: 220px; white-space: normal; }
+#partnersTable th:nth-child(3), #partnersTable td:nth-child(3) { width: 210px; }
+#partnersTable th:nth-child(4), #partnersTable td:nth-child(4) { width: 70px; }
+#partnersTable th:nth-child(5), #partnersTable td:nth-child(5) { width: 250px; }
+#partnersTable th:nth-child(6), #partnersTable td:nth-child(6) { width: 165px; }
+#partnersTable tr.sub-row { background: var(--grey-bg); font-size: 13px; }
+#partnersTable tr.sub-row td { width: auto; }
 
 /* #bestTable: #, Product Code, Product Name, Partner, Units, Days, Views */
 #bestTable th:nth-child(1), #bestTable td:nth-child(1) { width: 55px; }

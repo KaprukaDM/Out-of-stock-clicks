@@ -187,12 +187,14 @@
             <th class="sortable" data-sort="partner">Partner</th>
             <th class="sortable" data-sort="products" title="Different products still out of stock">Out of stock products</th>
             <th class="sortable" data-sort="share" title="This partner's part of all partners' out-of-stock products">Share</th>
+            <th title="Their out-of-stock product that sold the most. Click a partner for the top 5.">Best seller out of stock</th>
+            <th class="sortable" data-sort="units_sold" title="Units sold in the last 90 days by all their products that are now out of stock">Units sold (90 days)</th>
             <th class="sortable" data-sort="avg_days_oos" title="Average days out of stock per product, inside the selected date range">Avg days OOS</th>
             <th class="sortable" data-sort="oos_views">OOS Views</th>
           </tr>
         </thead>
         <tbody id="partnersBody">
-          <tr><td colspan="6" class="empty-state">Loading…</td></tr>
+          <tr><td colspan="8" class="empty-state">Loading…</td></tr>
         </tbody>
       </table>
     </div>
@@ -399,7 +401,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
   <script src="static/revenue.js?v=6"></script>
   <script src="static/keyprod.js?v=1"></script>
 </body>

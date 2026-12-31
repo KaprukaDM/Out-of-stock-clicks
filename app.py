@@ -1215,7 +1215,9 @@ PARTNER_SORT_KEYS = {
     "share": lambda i: (i["products"], i["oos_views"]),
     "avg_days_oos": lambda i: i["avg_days_oos"],
     "oos_views": lambda i: i["oos_views"],
+    "units_sold": lambda i: (i["units_sold"], i["products"]),
 }
+PARTNER_TOP_SELLERS = 5
 
 
 def fetch_partner_ranking(start, end, category, source, q, sort, dir, key_only=False):
@@ -1225,6 +1227,7 @@ def fetch_partner_ranking(start, end, category, source, q, sort, dir, key_only=F
     if key_only:
         keys = key_code_set()
         items = [i for i in items if i["product_code"] in keys]
+    units, _ = recent_units_sold()
     by_partner: dict[str, dict] = {}
     for i in items:
         code = i["partner_code"]
@@ -1233,10 +1236,22 @@ def fetch_partner_ranking(start, end, category, source, q, sort, dir, key_only=F
         p = by_partner.setdefault(code, {
             "partner_code": code, "partner_name": i["partner_name"],
             "products": 0, "oos_views": 0, "days": 0,
+            "units_sold": 0, "with_sales": 0, "top_sellers": [],
         })
         p["products"] += 1
         p["oos_views"] += i["oos_views"]
         p["days"] += i["days_oos"]
+        sold = round(units.get(i["product_code"]) or 0)
+        if sold > 0:
+            p["with_sales"] += 1
+            p["units_sold"] += sold
+            p["top_sellers"].append({
+                "product_code": i["product_code"], "product_name": i["product_name"],
+                "units_sold": sold, "days_oos": i["days_oos"], "oos_views": i["oos_views"],
+            })
+    for p in by_partner.values():
+        p["top_sellers"].sort(key=lambda s: (-s["units_sold"], -s["oos_views"]))
+        del p["top_sellers"][PARTNER_TOP_SELLERS:]
     total = sum(p["products"] for p in by_partner.values())
     rows = list(by_partner.values())
     for p in rows:
@@ -1588,11 +1603,15 @@ def api_export(
         writer.writerow([
             "Rank", "Partner Code", "Partner Name", "Out Of Stock Products",
             "Share Of Partner Products OOS (%)", "Avg Days OOS", "OOS Views",
+            "OOS Products With Sales", f"Units Sold By Them ({BESTSELLER_DAYS} days)",
+            "Best Seller Out Of Stock", "Best Seller Units",
         ])
         for p in rows:
             writer.writerow([
                 p["rank"], p["partner_code"], p["partner_name"] or "", p["products"],
-                p["share"], p["avg_days_oos"], p["oos_views"],
+                p["share"], p["avg_days_oos"], p["oos_views"], p["with_sales"], p["units_sold"],
+                *([p["top_sellers"][0]["product_name"] or p["top_sellers"][0]["product_code"],
+                   p["top_sellers"][0]["units_sold"]] if p["top_sellers"] else ["", ""]),
             ])
         filename = f"kapruka-oos-partners-{time.strftime('%Y%m%d')}.csv"
     elif view == "back_in_stock":

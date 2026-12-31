@@ -42,7 +42,7 @@ const VIEWS = {
     table: 'partnersTable',
     tab: 'tabPartners',
     count: 'tabPartnersCount',
-    cols: 6,
+    cols: 8,
     usesDateRange: true,
     hidesPartnerFilter: true,
   },
@@ -366,12 +366,18 @@ function renderTable() {
   body.querySelectorAll('tr[data-code]').forEach(row => {
     row.addEventListener('click', () => openTrend(row.dataset.code));
   });
-  // A partner row opens that partner's out-of-stock products.
+  // A partner row opens and closes that partner's best sellers underneath it.
   body.querySelectorAll('tr[data-partner]').forEach(row => {
     row.addEventListener('click', () => {
-      el('partnerFilter').value = row.dataset.partner;
-      state.active.offset = 0;
-      switchView('active');
+      const open = row.classList.toggle('open');
+      body.querySelectorAll(`tr[data-of="${row.dataset.partner}"]`).forEach(sub => { sub.hidden = !open; });
+    });
+  });
+  body.querySelectorAll('[data-all-of]').forEach(link => {
+    link.addEventListener('click', () => {
+      el('partnerFilter').value = link.dataset.allOf;
+      state.pcoos.offset = 0;
+      switchView('pcoos');
     });
   });
 }
@@ -409,14 +415,33 @@ function pcRow(item) {
 }
 
 function partnerRow(item) {
+  const code = escapeAttr(item.partner_code);
+  const top = item.top_sellers[0];
+  const sellers = item.top_sellers.map(s => `
+    <tr class="sub-row" data-of="${code}" data-code="${escapeAttr(s.product_code)}" hidden>
+      <td></td>
+      <td colspan="3">${escapeHtml(s.product_name || '—')}</td>
+      <td class="pc-code">${escapeHtml(s.product_code)}</td>
+      <td class="num"><strong>${s.units_sold.toLocaleString()}</strong></td>
+      <td class="num">${s.days_oos}</td>
+      <td class="num">${s.oos_views.toLocaleString()}</td>
+    </tr>`).join('');
   return `
-    <tr data-partner="${escapeAttr(item.partner_code)}" title="Show this partner's out-of-stock products">
+    <tr data-partner="${code}" title="Show this partner's best sellers that are out of stock">
       <td class="num">${item.rank}</td>
       <td>${escapeHtml(item.partner_name || item.partner_code)} <span class="muted-note">${item.partner_name ? escapeHtml(item.partner_code) : ''}</span></td>
       <td class="num days-oos-strong">${item.products.toLocaleString()}</td>
       <td class="num">${item.share}%</td>
+      <td>${top ? escapeHtml(top.product_name || top.product_code) : '<span class="muted-note">no sales</span>'}</td>
+      <td class="num">${item.units_sold ? item.units_sold.toLocaleString() : '—'}</td>
       <td class="num">${item.avg_days_oos}</td>
       <td class="num">${item.oos_views.toLocaleString()}</td>
+    </tr>
+    ${sellers}
+    <tr class="sub-row" data-of="${code}" hidden>
+      <td></td>
+      <td colspan="7"><span class="muted-note">${item.with_sales ? `Top ${item.top_sellers.length} of ${item.with_sales.toLocaleString()} out-of-stock products with sales.` : 'None of their out-of-stock products sold in the last 90 days.'}</span>
+        <button class="btn btn-link" type="button" data-all-of="${code}">See all their products →</button></td>
     </tr>
   `;
 }
