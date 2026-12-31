@@ -62,7 +62,7 @@
         <label>Partner code</label>
         <select id="partnerFilter"><option value="">All partners</option></select>
       </div>
-      <div class="filter-group">
+      <div class="filter-group" id="sourceFilterGroup">
         <label>Source</label>
         <select id="sourceFilter">
           <option value="">Partner Central + Ecommerce</option>
@@ -125,6 +125,9 @@
       </button>
       <button class="tab" id="tabBest" data-view="bestsellers" role="tab" aria-selected="false">
         🏆 Best sellers OOS <span class="tab-count" id="tabBestCount"></span>
+      </button>
+      <button class="tab" id="tabPc" data-view="pcoos" role="tab" aria-selected="false">
+        🤝 Partner Central OOS <span class="tab-count" id="tabPcCount"></span>
       </button>
       <button class="tab" id="tabRevenue" data-view="revenue" role="tab" aria-selected="false">
         💸 Revenue loss
@@ -208,6 +211,26 @@
           </tr>
         </thead>
         <tbody id="bestBody">
+          <tr><td colspan="7" class="empty-state">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap" id="pcTableWrap" hidden>
+      <div class="pc-summary" id="pcSummary"></div>
+      <table id="pcTable">
+        <thead>
+          <tr>
+            <th>Product Code</th>
+            <th>Product Name</th>
+            <th>Partner</th>
+            <th>Category</th>
+            <th title="Ninja sales over the last 90 synced days">Units sold (90 days)</th>
+            <th title="Days that fired at least one out_of_stock_view event, inside the selected date range">Days OOS</th>
+            <th>OOS Views</th>
+          </tr>
+        </thead>
+        <tbody id="pcBody">
           <tr><td colspan="7" class="empty-state">Loading…</td></tr>
         </tbody>
       </table>
@@ -376,7 +399,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
   <script src="static/revenue.js?v=6"></script>
   <script src="static/keyprod.js?v=1"></script>
 </body>

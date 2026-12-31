@@ -58,6 +58,19 @@ const VIEWS = {
     cols: 7,
     usesDateRange: true,
   },
+  // Every out-of-stock Partner Central product; rows with sales are highlighted.
+  pcoos: {
+    endpoint: 'api/pc-oos',
+    exportView: 'pc_oos',
+    tableWrap: 'pcTableWrap',
+    body: 'pcBody',
+    table: 'pcTable',
+    tab: 'tabPc',
+    count: 'tabPcCount',
+    cols: 7,
+    usesDateRange: true,
+    hidesSourceFilter: true,
+  },
 };
 
 const state = {
@@ -66,6 +79,7 @@ const state = {
   recovered: { items: [], offset: 0, total: 0, sort: 'days_oos', dir: 'desc', meta: null },
   partners: { items: [], offset: 0, total: 0, sort: 'products', dir: 'desc', meta: null },
   bestsellers: { items: [], offset: 0, total: 0, sort: 'units_sold', dir: 'desc', meta: null },
+  pcoos: { items: [], offset: 0, total: 0, sort: 'units_sold', dir: 'desc', meta: null },
 };
 
 const el = (id) => document.getElementById(id);
@@ -254,6 +268,9 @@ async function loadProducts(resetPage = true) {
   if (seq !== loadSeq) return;
   state[view].items = data.items || [];
   state[view].total = data.count || 0;
+  if (view === 'pcoos') {
+    el('pcSummary').innerHTML = `<span class="pc-key"></span> <strong>${(data.with_sales || 0).toLocaleString()}</strong> of ${(data.count || 0).toLocaleString()} out-of-stock Partner Central products have sales in the last 90 days. They are highlighted and listed first.`;
+  }
   renderRecencyNote(data.recency);
   renderCachePill(data.recency, false);
   renderTable();
@@ -343,7 +360,7 @@ function renderTable() {
     body.innerHTML = `<tr><td colspan="${cfg().cols}" class="empty-state">${escapeHtml(emptyMessage())}</td></tr>`;
     return;
   }
-  const rowOf = { active: activeRow, recovered: recoveredRow, partners: partnerRow, bestsellers: bestRow }[state.view];
+  const rowOf = { active: activeRow, recovered: recoveredRow, partners: partnerRow, bestsellers: bestRow, pcoos: pcRow }[state.view];
   body.innerHTML = items.map(rowOf).join('');
 
   body.querySelectorAll('tr[data-code]').forEach(row => {
@@ -371,6 +388,20 @@ function bestRow(item, index, items) {
       <td>${escapeHtml(item.product_name || '—')}</td>
       <td>${item.partner_code ? `<span class="partner-badge" title="${escapeAttr(item.partner_code)}">${escapeHtml(item.partner_name || item.partner_code)}</span>` : '—'}</td>
       <td class="num days-oos-strong">${item.units_sold.toLocaleString()}</td>
+      <td class="num">${item.days_oos}</td>
+      <td class="num">${item.oos_views.toLocaleString()}</td>
+    </tr>
+  `;
+}
+
+function pcRow(item) {
+  return `
+    <tr data-code="${escapeAttr(item.product_code)}" class="${item.units_sold > 0 ? 'has-sales' : ''}">
+      <td class="pc-code">${escapeHtml(item.product_code)}</td>
+      <td>${escapeHtml(item.product_name || '—')}</td>
+      <td>${item.partner_code ? `<span class="partner-badge" title="${escapeAttr(item.partner_code)}">${escapeHtml(item.partner_name || item.partner_code)}</span>` : '—'}</td>
+      <td>${item.category ? `<span class="category-badge">${escapeHtml(item.category)}</span>` : '—'}</td>
+      <td class="num">${item.units_sold > 0 ? `<strong>${item.units_sold.toLocaleString()}</strong>` : '—'}</td>
       <td class="num">${item.days_oos}</td>
       <td class="num">${item.oos_views.toLocaleString()}</td>
     </tr>
@@ -469,6 +500,7 @@ function switchView(view) {
   el('dateFilterGroup').hidden = !cfg().usesDateRange;
   el('oosWindowFilterGroup').hidden = !cfg().usesOosWindow;
   el('partnerFilterGroup').hidden = !!cfg().hidesPartnerFilter;
+  el('sourceFilterGroup').hidden = !!cfg().hidesSourceFilter;
   renderSortIndicators();
   loadProducts(false);
 }

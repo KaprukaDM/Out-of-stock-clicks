@@ -321,6 +321,19 @@ tbody tr:last-child td { border-bottom: none; }
 #bestTable tr.group-row td { width: auto; background: var(--grey-bg); font-weight: 700; cursor: default; }
 #bestTable tr.group-row td::first-letter { text-transform: uppercase; }
 
+/* #pcTable: Product Code, Product Name, Partner, Category, Units, Days, Views */
+#pcTable th:nth-child(1), #pcTable td:nth-child(1) { width: 220px; }
+#pcTable th:nth-child(2), #pcTable td:nth-child(2) { width: 260px; white-space: normal; }
+#pcTable th:nth-child(3), #pcTable td:nth-child(3) { width: 150px; }
+#pcTable th:nth-child(4), #pcTable td:nth-child(4) { width: 110px; }
+#pcTable th:nth-child(5), #pcTable td:nth-child(5) { width: 160px; }
+#pcTable th:nth-child(6), #pcTable td:nth-child(6) { width: 90px; }
+#pcTable th:nth-child(7), #pcTable td:nth-child(7) { width: 100px; }
+#pcTable tbody tr.has-sales { background: #fff4d6; }
+#pcTable tbody tr.has-sales td:first-child { box-shadow: inset 4px 0 0 #e8a100; }
+.pc-summary { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid var(--border-light); }
+.pc-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: #fff4d6; border: 1px solid #e8a100; vertical-align: -1px; }
+
 /* Days-OOS emphasis on the back-in-stock tab: it's the headline number there. */
 .days-oos-strong { font-weight: 700; color: var(--accent); }
 .recovered-badge {

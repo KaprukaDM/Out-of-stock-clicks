@@ -1277,14 +1277,10 @@ def api_partner_ranking(
 BESTSELLER_DAYS = 90
 
 
-def fetch_oos_bestsellers(start, end, category, partner, source, q, key_only=False):
-    """Still-out-of-stock products ranked by units sold, top N per category.
-    Categories are ordered by the units their listed products sold."""
+def recent_units_sold() -> tuple[dict, str | None]:
+    """Units per product over the last BESTSELLER_DAYS of synced Ninja sales,
+    and the newest synced sales date (None when nothing is synced)."""
     from datetime import date, timedelta
-    items, recency = fetch_filtered_products(start, end, category, partner, source, q, "oos_views", "desc")
-    if key_only:
-        keys = key_code_set()
-        items = [i for i in items if i["product_code"] in keys]
     con = db()
     last = con.execute("SELECT MAX(date) d FROM daily_sales").fetchone()["d"]
     units = {}
@@ -1294,6 +1290,50 @@ def fetch_oos_bestsellers(start, end, category, partner, source, q, key_only=Fal
             "SELECT product_code, SUM(qty) q FROM daily_sales WHERE date >= ? GROUP BY product_code",
             (since,))}
     con.close()
+    return units, last
+
+
+def fetch_partner_central_oos(start, end, category, partner, q, key_only=False):
+    """Every Partner Central product still out of stock, the ones with sales
+    first (most units first), then the rest by OOS views."""
+    items, recency = fetch_filtered_products(start, end, category, partner, "partner_central", q, "oos_views", "desc")
+    if key_only:
+        keys = key_code_set()
+        items = [i for i in items if i["product_code"] in keys]
+    units, last = recent_units_sold()
+    rows = [{**i, "units_sold": max(0, round(units.get(i["product_code"]) or 0))} for i in items]
+    rows.sort(key=lambda r: (-r["units_sold"], -r["oos_views"]))
+    return rows, recency, last
+
+
+@app.get("/api/pc-oos")
+def api_pc_oos(
+    start: str | None = None,
+    end: str | None = None,
+    category: str | None = None,
+    partner: str | None = None,
+    q: str | None = None,
+    limit: int = Query(200, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    key_only: bool = False,
+):
+    rows, recency, last = fetch_partner_central_oos(start, end, category, partner, q, key_only)
+    page = rows[offset:offset + limit]
+    return {
+        "count": len(rows), "returned": len(page), "offset": offset, "limit": limit,
+        "items": page, "with_sales": sum(1 for r in rows if r["units_sold"] > 0),
+        "sales_through": last, "recency": recency,
+    }
+
+
+def fetch_oos_bestsellers(start, end, category, partner, source, q, key_only=False):
+    """Still-out-of-stock products ranked by units sold, top N per category.
+    Categories are ordered by the units their listed products sold."""
+    items, recency = fetch_filtered_products(start, end, category, partner, source, q, "oos_views", "desc")
+    if key_only:
+        keys = key_code_set()
+        items = [i for i in items if i["product_code"] in keys]
+    units, last = recent_units_sold()
     excluded = load_excluded_products()
     by_cat: dict[str, list] = {}
     for i in items:
@@ -1502,7 +1542,7 @@ def api_export(
     oos_end: str | None = None,
     sort: str = Query("oos_views"),
     dir: str = Query("desc", pattern="^(asc|desc)$"),
-    view: str = Query("active", pattern="^(active|back_in_stock|partners|bestsellers)$"),
+    view: str = Query("active", pattern="^(active|back_in_stock|partners|bestsellers|pc_oos)$"),
     key_only: bool = False,
 ):
     """CSV of whichever tab the user is on: the active report (default) or the
@@ -1514,7 +1554,20 @@ def api_export(
     writer = csv.writer(buf)
     source_labels = {"partner_central": "Partner Central", "ecommerce": "Ecommerce"}
 
-    if view == "bestsellers":
+    if view == "pc_oos":
+        rows, _, last = fetch_partner_central_oos(start, end, category, partner, q, key_only)
+        writer.writerow([
+            "Has Sales", f"Units Sold ({BESTSELLER_DAYS} days to {last})", "Product Code", "Product Name",
+            "Partner Code", "Partner Name", "Category", "Days OOS", "OOS Views",
+        ])
+        for r in rows:
+            writer.writerow([
+                "Yes" if r["units_sold"] > 0 else "No", r["units_sold"], r["product_code"],
+                r["product_name"] or "", r["partner_code"] or "", r.get("partner_name") or "",
+                r["category"] or "", r["days_oos"], r["oos_views"],
+            ])
+        filename = f"kapruka-oos-partner-central-{time.strftime('%Y%m%d')}.csv"
+    elif view == "bestsellers":
         rows, _, last = fetch_oos_bestsellers(start, end, category, partner, source, q, key_only)
         writer.writerow([
             "Category", "Rank In Category", "Product Code", "Product Name", "Partner Code",
