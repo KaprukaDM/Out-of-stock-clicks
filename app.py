@@ -177,6 +177,7 @@ CATEGORY_ALIASES = {
     "hamp": "cphamper",
     "choc": "chocolates",
     "auto": "automobile",
+    "frui": "fruits",
 }
 # flow -> flowers, gift -> giftset, jewe -> jewellery are deliberate general
 # merges even though other ecommerce variants exist (flowerswre, giftv/
