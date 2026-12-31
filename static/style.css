@@ -305,6 +305,11 @@ tbody tr:last-child td { border-bottom: none; }
 #recoveredTable th:nth-child(8), #recoveredTable td:nth-child(8) { width: 200px; }
 #recoveredTable th:nth-child(9), #recoveredTable td:nth-child(9) { width: 115px; }
 
+/* #partnersTable: #, Partner, OOS products, Share, Avg days, OOS Views */
+#partnersTable th:nth-child(1), #partnersTable td:nth-child(1) { width: 70px; }
+#partnersTable th:nth-child(2), #partnersTable td:nth-child(2) { width: 340px; white-space: normal; }
+#partnersTable th:nth-child(3), #partnersTable td:nth-child(3) { width: 230px; }
+
 /* Days-OOS emphasis on the back-in-stock tab: it's the headline number there. */
 .days-oos-strong { font-weight: 700; color: var(--accent); }
 .recovered-badge {

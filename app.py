@@ -1205,6 +1205,70 @@ def api_products(
     }
 
 
+# Partners tab: who has the most DIFFERENT products out of stock. Ranked by
+# products, not by OOS views - one heavily visited product must not put its
+# partner on top.
+PARTNER_SORT_KEYS = {
+    "partner": lambda i: (i["partner_name"] or i["partner_code"]).lower(),
+    "products": lambda i: (i["products"], i["oos_views"]),
+    "share": lambda i: (i["products"], i["oos_views"]),
+    "avg_days_oos": lambda i: i["avg_days_oos"],
+    "oos_views": lambda i: i["oos_views"],
+}
+
+
+def fetch_partner_ranking(start, end, category, source, q, sort, dir, key_only=False):
+    """Still-out-of-stock products rolled up per partner, from the same gated
+    rows the active tab shows. Ecommerce codes have no partner, so are left out."""
+    items, recency = fetch_filtered_products(start, end, category, None, source, q, "oos_views", "desc")
+    if key_only:
+        keys = key_code_set()
+        items = [i for i in items if i["product_code"] in keys]
+    by_partner: dict[str, dict] = {}
+    for i in items:
+        code = i["partner_code"]
+        if not code:
+            continue
+        p = by_partner.setdefault(code, {
+            "partner_code": code, "partner_name": i["partner_name"],
+            "products": 0, "oos_views": 0, "days": 0,
+        })
+        p["products"] += 1
+        p["oos_views"] += i["oos_views"]
+        p["days"] += i["days_oos"]
+    total = sum(p["products"] for p in by_partner.values())
+    rows = list(by_partner.values())
+    for p in rows:
+        p["avg_days_oos"] = round(p.pop("days") / p["products"], 1)
+        p["share"] = round(p["products"] * 100 / total, 1)
+    # Rank is always by product count, whatever column the table is sorted by.
+    for rank, p in enumerate(sorted(rows, key=PARTNER_SORT_KEYS["products"], reverse=True), 1):
+        p["rank"] = rank
+    rows.sort(key=PARTNER_SORT_KEYS[sort], reverse=(dir == "desc"))
+    return rows, recency, total
+
+
+@app.get("/api/partner-ranking")
+def api_partner_ranking(
+    start: str | None = None,
+    end: str | None = None,
+    category: str | None = None,
+    source: str | None = None,
+    q: str | None = None,
+    sort: str = Query("products", pattern="^(" + "|".join(PARTNER_SORT_KEYS) + ")$"),
+    dir: str = Query("desc", pattern="^(asc|desc)$"),
+    limit: int = Query(200, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    key_only: bool = False,
+):
+    rows, recency, total = fetch_partner_ranking(start, end, category, source, q, sort, dir, key_only)
+    page = rows[offset:offset + limit]
+    return {
+        "count": len(rows), "returned": len(page), "offset": offset, "limit": limit,
+        "items": page, "partner_products": total, "recency": recency,
+    }
+
+
 @app.get("/api/tab-counts")
 def api_tab_counts(
     start: str | None = None,
@@ -1375,7 +1439,7 @@ def api_export(
     oos_end: str | None = None,
     sort: str = Query("oos_views"),
     dir: str = Query("desc", pattern="^(asc|desc)$"),
-    view: str = Query("active", pattern="^(active|back_in_stock)$"),
+    view: str = Query("active", pattern="^(active|back_in_stock|partners)$"),
     key_only: bool = False,
 ):
     """CSV of whichever tab the user is on: the active report (default) or the
@@ -1387,7 +1451,22 @@ def api_export(
     writer = csv.writer(buf)
     source_labels = {"partner_central": "Partner Central", "ecommerce": "Ecommerce"}
 
-    if view == "back_in_stock":
+    if view == "partners":
+        if sort not in PARTNER_SORT_KEYS:
+            sort = "products"
+        # No partner filter: the tab ranks all of them.
+        rows, _, _ = fetch_partner_ranking(start, end, category, source, q, sort, dir, key_only)
+        writer.writerow([
+            "Rank", "Partner Code", "Partner Name", "Out Of Stock Products",
+            "Share Of Partner Products OOS (%)", "Avg Days OOS", "OOS Views",
+        ])
+        for p in rows:
+            writer.writerow([
+                p["rank"], p["partner_code"], p["partner_name"] or "", p["products"],
+                p["share"], p["avg_days_oos"], p["oos_views"],
+            ])
+        filename = f"kapruka-oos-partners-{time.strftime('%Y%m%d')}.csv"
+    elif view == "back_in_stock":
         if sort not in RECOVERED_SORT_KEYS:
             sort = "days_oos"
         # Not the active tab's date range: this tab has its own

@@ -58,7 +58,7 @@
         <label>Category</label>
         <select id="categoryFilter"><option value="">All categories</option></select>
       </div>
-      <div class="filter-group">
+      <div class="filter-group" id="partnerFilterGroup">
         <label>Partner code</label>
         <select id="partnerFilter"><option value="">All partners</option></select>
       </div>
@@ -120,6 +120,9 @@
       <button class="tab" id="tabRecovered" data-view="recovered" role="tab" aria-selected="false">
         ✅ Back in stock <span class="tab-count" id="tabRecoveredCount"></span>
       </button>
+      <button class="tab" id="tabPartners" data-view="partners" role="tab" aria-selected="false">
+        🏪 Partners <span class="tab-count" id="tabPartnersCount"></span>
+      </button>
       <button class="tab" id="tabRevenue" data-view="revenue" role="tab" aria-selected="false">
         💸 Revenue loss
       </button>
@@ -166,6 +169,24 @@
         </thead>
         <tbody id="recoveredBody">
           <tr><td colspan="8" class="empty-state">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap" id="partnersTableWrap" hidden>
+      <table id="partnersTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th class="sortable" data-sort="partner">Partner</th>
+            <th class="sortable" data-sort="products" title="Different products still out of stock">Out of stock products</th>
+            <th class="sortable" data-sort="share" title="This partner's part of all partners' out-of-stock products">Share</th>
+            <th class="sortable" data-sort="avg_days_oos" title="Average days out of stock per product, inside the selected date range">Avg days OOS</th>
+            <th class="sortable" data-sort="oos_views">OOS Views</th>
+          </tr>
+        </thead>
+        <tbody id="partnersBody">
+          <tr><td colspan="6" class="empty-state">Loading…</td></tr>
         </tbody>
       </table>
     </div>
@@ -333,7 +354,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
   <script src="static/revenue.js?v=6"></script>
   <script src="static/keyprod.js?v=1"></script>
 </body>

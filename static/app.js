@@ -33,12 +33,26 @@ const VIEWS = {
     usesDateRange: false,
     usesOosWindow: true,
   },
+  // Partners ranked by how many different products they have out of stock.
+  partners: {
+    endpoint: 'api/partner-ranking',
+    exportView: 'partners',
+    tableWrap: 'partnersTableWrap',
+    body: 'partnersBody',
+    table: 'partnersTable',
+    tab: 'tabPartners',
+    count: 'tabPartnersCount',
+    cols: 6,
+    usesDateRange: true,
+    hidesPartnerFilter: true,
+  },
 };
 
 const state = {
   view: 'active',
   active: { items: [], offset: 0, total: 0, sort: 'oos_views', dir: 'desc', meta: null },
   recovered: { items: [], offset: 0, total: 0, sort: 'days_oos', dir: 'desc', meta: null },
+  partners: { items: [], offset: 0, total: 0, sort: 'products', dir: 'desc', meta: null },
 };
 
 const el = (id) => document.getElementById(id);
@@ -186,7 +200,7 @@ function buildFilterParams(view = state.view) {
     if (el('oosEndDate').value) params.set('oos_end', el('oosEndDate').value);
   }
   if (el('categoryFilter').value) params.set('category', el('categoryFilter').value);
-  if (el('partnerFilter').value) params.set('partner', el('partnerFilter').value);
+  if (el('partnerFilter').value && !VIEWS[view].hidesPartnerFilter) params.set('partner', el('partnerFilter').value);
   if (el('sourceFilter').value) params.set('source', el('sourceFilter').value);
   if (el('keyFilter').value) params.set('key_only', '1');
   if (el('searchBox').value.trim()) params.set('q', el('searchBox').value.trim());
@@ -316,13 +330,33 @@ function renderTable() {
     body.innerHTML = `<tr><td colspan="${cfg().cols}" class="empty-state">${escapeHtml(emptyMessage())}</td></tr>`;
     return;
   }
-  body.innerHTML = state.view === 'recovered'
-    ? items.map(recoveredRow).join('')
-    : items.map(activeRow).join('');
+  const rowOf = { active: activeRow, recovered: recoveredRow, partners: partnerRow }[state.view];
+  body.innerHTML = items.map(rowOf).join('');
 
   body.querySelectorAll('tr[data-code]').forEach(row => {
     row.addEventListener('click', () => openTrend(row.dataset.code));
   });
+  // A partner row opens that partner's out-of-stock products.
+  body.querySelectorAll('tr[data-partner]').forEach(row => {
+    row.addEventListener('click', () => {
+      el('partnerFilter').value = row.dataset.partner;
+      state.active.offset = 0;
+      switchView('active');
+    });
+  });
+}
+
+function partnerRow(item) {
+  return `
+    <tr data-partner="${escapeAttr(item.partner_code)}" title="Show this partner's out-of-stock products">
+      <td class="num">${item.rank}</td>
+      <td>${escapeHtml(item.partner_name || item.partner_code)} <span class="muted-note">${item.partner_name ? escapeHtml(item.partner_code) : ''}</span></td>
+      <td class="num days-oos-strong">${item.products.toLocaleString()}</td>
+      <td class="num">${item.share}%</td>
+      <td class="num">${item.avg_days_oos}</td>
+      <td class="num">${item.oos_views.toLocaleString()}</td>
+    </tr>
+  `;
 }
 
 function activeRow(item) {
@@ -372,7 +406,7 @@ function renderSortIndicators() {
 
 // Delegated so both tables' headers share one handler and sort the view
 // they belong to.
-['productsTable', 'recoveredTable'].forEach(tableId => {
+['productsTable', 'recoveredTable', 'partnersTable'].forEach(tableId => {
   el(tableId).querySelectorAll('th.sortable').forEach(th => {
     th.addEventListener('click', () => {
       const key = th.dataset.sort;
@@ -403,6 +437,7 @@ function switchView(view) {
   // window on back-in-stock.
   el('dateFilterGroup').hidden = !cfg().usesDateRange;
   el('oosWindowFilterGroup').hidden = !cfg().usesOosWindow;
+  el('partnerFilterGroup').hidden = !!cfg().hidesPartnerFilter;
   renderSortIndicators();
   loadProducts(false);
 }
